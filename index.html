@@ -195,14 +195,7 @@ select, input[type="text"], input[type="number"], input[type="date"] { padding: 
 .crs .del { border: 0; background: none; font-size: 22px; color: var(--muted); width: 36px; height: 44px; }
 .shop-foot { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
 
-#scan { position: fixed; inset: 0; background: #000; z-index: 50; display: flex; flex-direction: column; }
-#scan video { flex: 1; width: 100%; min-height: 0; object-fit: cover; }
-#scan .frame { position: absolute; left: 10%; right: 10%; top: 28%; height: 26%; border: 3px solid #fff; border-radius: 16px; box-shadow: 0 0 0 100vmax rgba(0,0,0,.45); pointer-events: none; }
-#scan .frame::after { content: ""; position: absolute; left: 8px; right: 8px; top: 50%; height: 2px; background: #ff4d63; }
-#scan .sbar { padding: 14px 16px calc(14px + env(safe-area-inset-bottom, 0px)); background: #111; color: #fff; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
-#scan .sbar span { flex: 1; min-width: 0; font-size: 15px; }
-#scan .sbar .btn { background: #fff; color: #111; border-color: #fff; }
-#scan input[type=range] { flex-basis: 100%; }
+/* La fenêtre de scan (caméra, zoom, torche) vient maintenant du module partagé barcode-scanner.js */
 #login { position: fixed; inset: 0; background: var(--bg); z-index: 70; display: flex; align-items: center; justify-content: center; padding: 16px; }
 .login-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 22px; max-width: 380px; width: 100%; display: flex; flex-direction: column; gap: 12px; color: var(--ink); }
 .login-card h2 { margin: 0; font-family: var(--font-display); font-size: 26px; }
@@ -225,7 +218,6 @@ select, input[type="text"], input[type="number"], input[type="date"] { padding: 
       <input type="file" id="ticketFile" accept="image/*" multiple hidden>
       <button type="button" class="btn" id="btnScan">Scanner un code-barres</button>
       <button type="button" class="btn primary" id="btnAdd">+ Ajouter un produit</button>
-      <input type="file" id="scanFile" accept="image/*" capture="environment" hidden>
     </div>
   </header>
 
@@ -368,10 +360,6 @@ select, input[type="text"], input[type="number"], input[type="date"] { padding: 
   </div>
 </div>
 
-<div id="scan" hidden>
-  <video id="vid" playsinline muted></video><div class="frame"></div>
-  <div class="sbar"><span id="scanMsg">Place le code-barres dans le cadre</span><button class="btn" id="torchBtn" type="button" hidden>Lampe</button><button class="btn" id="scanPhoto" type="button">Photo</button><button class="btn" id="scanClose" type="button">Fermer</button><input id="zoomIn" type="range" hidden aria-label="Zoom"></div>
-</div>
 <div id="login" hidden>
   <form class="login-card" id="loginForm">
     <h2>Garde-manger</h2>
@@ -389,7 +377,7 @@ select, input[type="text"], input[type="number"], input[type="date"] { padding: 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/s4ntoine-hue/barcode-scanner-module@main/barcode-scanner.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -913,52 +901,11 @@ select, input[type="text"], input[type="number"], input[type="date"] { padding: 
   $('scrim').addEventListener('click', function (e) { if (e.target === $('scrim')) closeSheet(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('scrim').hidden) closeSheet(); });
 
-  /* ---------- scan de code-barres (photo + décodage) ---------- */
+  /* ---------- scan de code-barres ---------- */
+  // La caméra, la photo et le décodage (natif + ZXing) sont pris en charge par le module partagé
+  // barcode-scanner.js (voir https://github.com/s4ntoine-hue/barcode-scanner-module). Ici on ne garde
+  // que la logique métier : que faire une fois qu'un code a été lu.
   function scanStep(it) { var u = UNITES[it.unite] || { plur: true, step: 1 }; return u.plur ? 1 : u.step; }
-  function chargerImage(src) {
-    return new Promise(function (ok, ko) {
-      var im = new Image();
-      im.onload = function () { ok(im); };
-      im.onerror = ko;
-      im.src = src;
-    });
-  }
-  function reduire(im, max) {
-    var r = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
-    var c = document.createElement('canvas');
-    c.width = Math.round(im.naturalWidth * r);
-    c.height = Math.round(im.naturalHeight * r);
-    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-    return c.toDataURL('image/png');
-  }
-  async function decoder(file) {
-    var url = URL.createObjectURL(file);
-    try {
-      var im = await chargerImage(url);
-      if ('BarcodeDetector' in window) {
-        try {
-          var det = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
-          var res = await det.detect(im);
-          if (res.length) return res[0].rawValue;
-        } catch (e) { /* on passe à la bibliothèque */ }
-      }
-      if (window.ZXing) {
-        var Z = window.ZXing;
-        var hints = new Map();
-        hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.UPC_E]);
-        hints.set(Z.DecodeHintType.TRY_HARDER, true);
-        var essais = [url, reduire(im, 1600), reduire(im, 900)];
-        for (var k = 0; k < essais.length; k++) {
-          var reader = new Z.BrowserMultiFormatReader(hints);
-          try {
-            var r = await reader.decodeFromImageUrl(essais[k]);
-            return r.getText();
-          } catch (e) { /* essai suivant */ } finally { reader.reset(); }
-        }
-      }
-      return null;
-    } finally { URL.revokeObjectURL(url); }
-  }
   async function associer(id, ean) {
     var it = items.find(function (x) { return x.id === id; });
     if (!it) return;
@@ -979,118 +926,13 @@ select, input[type="text"], input[type="number"], input[type="date"] { padding: 
     }
     openSheet(null, '', code);
   }
-  /* ---------- scan en direct (même principe que l'appli OPI) ---------- */
-  function validEan(c) {
-    if (!/^\d+$/.test(c) || [8, 12, 13, 14].indexOf(c.length) < 0) return false;
-    var d = c.split('').map(Number), chk = d.pop(), s = 0;
-    d.reverse().forEach(function (n, k) { s += n * (k % 2 === 0 ? 3 : 1); });
-    return (10 - s % 10) % 10 === chk;
-  }
-  var stream = null, zreader = null, scanning = false, detector = null, lastRead = null, lastCount = 0;
-  var FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
-  function onCode(code) {
-    stopScan();
-    if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {}
-    traiterCode(canon(code));
-  }
-  // Un code n'est accepté que si sa clé de contrôle est valide ET s'il est lu deux fois de suite.
-  function candidate(code) {
-    if (!validEan(code)) { lastRead = null; lastCount = 0; return; }
-    if (code === lastRead) lastCount++; else { lastRead = code; lastCount = 1; }
-    $('scanMsg').textContent = 'Lecture : ' + code;
-    if (lastCount >= 2) onCode(code);
-  }
-  async function tuneTrack(track) {
-    var caps = {};
-    try { caps = track.getCapabilities ? track.getCapabilities() : {}; } catch (e) {}
-    if (caps.focusMode && caps.focusMode.indexOf('continuous') >= 0) { try { await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) {} }
-    var z = $('zoomIn'), tb = $('torchBtn'); z.hidden = true; tb.hidden = true;
-    if (caps.zoom) {
-      z.min = caps.zoom.min; z.max = caps.zoom.max; z.step = caps.zoom.step || 0.1;
-      var init = Math.min(caps.zoom.max, Math.max(caps.zoom.min, 1.5)); z.value = init;
-      try { await track.applyConstraints({ advanced: [{ zoom: init }] }); } catch (e) {}
-      z.hidden = false;
-      z.oninput = function () { track.applyConstraints({ advanced: [{ zoom: parseFloat(z.value) }] }).catch(function () {}); };
-    }
-    if (caps.torch) {
-      tb.hidden = false; var on = false; tb.textContent = 'Lampe';
-      tb.onclick = async function () {
-        on = !on;
-        try { await track.applyConstraints({ advanced: [{ torch: on }] }); tb.textContent = on ? 'Lampe allumée' : 'Lampe'; } catch (e) {}
-      };
-    }
-  }
-  function camError(err) {
-    var n = (err && err.name) || '';
-    if (n === 'NotAllowedError' || n === 'SecurityError') return "Accès à la caméra refusé. Autorise la caméra pour cette page, ou utilise « Photo ».";
-    if (n === 'NotFoundError' || n === 'OverconstrainedError') return "Aucune caméra trouvée. Utilise « Photo ».";
-    if (n === 'NotReadableError') return "La caméra est utilisée par une autre application. Ferme-la puis réessaie.";
-    if (n === 'NoMediaDevices') return "Caméra en direct indisponible ici : ouverture de l'appareil photo à la place.";
-    if (n === 'NoDecoder') return "Lecteur de codes non chargé. Vérifie la connexion et recharge la page.";
-    return "Caméra indisponible. Ouverture de l'appareil photo à la place.";
-  }
-  async function startScan() {
-    lastRead = null; lastCount = 0;
-    $('scan').hidden = false; $('scanMsg').textContent = 'Place le code-barres dans le cadre';
-    $('zoomIn').hidden = true; $('torchBtn').hidden = true;
-    var cons = { audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } };
-    try {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { var e0 = new Error('insecure'); e0.name = 'NoMediaDevices'; throw e0; }
-      var native = false;
-      if ('BarcodeDetector' in window) {
-        try {
-          var sup = await window.BarcodeDetector.getSupportedFormats();
-          var f = FORMATS.filter(function (x) { return sup.indexOf(x) >= 0; });
-          if (f.indexOf('ean_13') >= 0) { detector = new window.BarcodeDetector({ formats: f }); native = true; }
-        } catch (e) {}
-      }
-      var v = $('vid'); v.setAttribute('playsinline', ''); v.muted = true;
-      if (native) {
-        stream = await navigator.mediaDevices.getUserMedia(cons);
-        v.srcObject = stream; await v.play(); scanning = true; tuneTrack(stream.getVideoTracks()[0]);
-        var tick = async function () {
-          if (!scanning) return;
-          try {
-            var r = await detector.detect(v);
-            for (var i = 0; i < r.length; i++) { if (validEan(r[i].rawValue)) { candidate(r[i].rawValue); break; } }
-          } catch (e) {}
-          if (scanning) setTimeout(tick, 120);
-        };
-        tick();
-      } else if (window.ZXing) {
-        var Z = window.ZXing, hints = new Map();
-        hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.UPC_E]);
-        hints.set(Z.DecodeHintType.TRY_HARDER, true);
-        scanning = true; zreader = new Z.BrowserMultiFormatReader(hints, 120);
-        await zreader.decodeFromConstraints(cons, v, function (res) { if (res && scanning) candidate(res.getText()); });
-        setTimeout(function () { try { var s = v.srcObject; if (s && scanning) tuneTrack(s.getVideoTracks()[0]); } catch (e) {} }, 700);
-      } else { var e1 = new Error('no decoder'); e1.name = 'NoDecoder'; throw e1; }
-    } catch (err) {
-      console.error(err); stopScan(); toast(camError(err));
-      // Repli : appareil photo du téléphone (photo puis lecture)
-      if (!err || err.name !== 'NotReadableError') setTimeout(function () { $('scanFile').click(); }, 600);
-    }
-  }
-  function stopScan() {
-    scanning = false; $('scan').hidden = true;
-    try { if (zreader) { zreader.reset(); zreader = null; } } catch (e) {}
-    if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
-    var v = $('vid');
-    try { var s = v.srcObject; if (s && s.getTracks) s.getTracks().forEach(function (t) { t.stop(); }); v.pause(); v.srcObject = null; } catch (e) {}
-  }
-  $('btnScan').addEventListener('click', startScan);
-  $('scanClose').addEventListener('click', stopScan);
-  $('scanPhoto').addEventListener('click', function () { stopScan(); $('scanFile').click(); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('scan').hidden) stopScan(); });
-  $('scanFile').addEventListener('change', async function (e) {
-    var file = e.target.files && e.target.files[0];
-    e.target.value = '';
-    if (!file) return;
-    toast('Lecture du code-barres…');
-    var code = '';
-    try { code = canon(await decoder(file)); } catch (err) { code = ''; }
-    if (!isCode(code)) { toast('Code non lu. Rapproche-toi, évite les reflets et cadre bien les barres, puis réessaie.'); return; }
-    await traiterCode(code);
+  // Ouvre la fenêtre de scan du module partagé ; traiterCode() reste la seule logique propre à Garde-manger.
+  $('btnScan').addEventListener('click', function () {
+    BarcodeScanner.open({
+      title: 'Scanner un produit',
+      formats: ['EAN_13', 'EAN_8', 'UPC_A', 'UPC_E'],
+      onDetect: function (code) { traiterCode(canon(code)); }
+    });
   });
 
   /* ---------- import par ticket de caisse ---------- */
