@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html lang="fr"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Garde-manger</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400;500;600;700&display=swap">
 <style>
@@ -196,6 +196,26 @@ select, input[type="text"], input[type="number"], input[type="date"] { padding: 
 .shop-foot { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
 
 /* La fenêtre de scan (caméra, zoom, torche) vient maintenant du module partagé barcode-scanner.js */
+/* ---- Ajustements téléphone ---- */
+.chips.scroll { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px; }
+.chips.scroll::-webkit-scrollbar { display: none; }
+.chips.scroll .chip { flex: none; }
+@media (max-width: 560px) {
+  .top h1 { font-size: 28px; }
+  .top { gap: 8px; }
+  .top > div:first-child { width: 100%; }
+  .top-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+  .top-actions .btn { width: 100%; padding: 10px 8px; }
+  .top-actions #btnTicket { grid-column: 1 / -1; order: 3; min-height: 40px; background: transparent; }
+  .chips { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chips .chip { flex: none; }
+  input, select, textarea { font-size: 16px; }
+  body .toast { bottom: auto; top: calc(10px + env(safe-area-inset-top, 0px)); }
+  .sheet-actions { position: sticky; bottom: -18px; background: var(--surface); margin: 14px -18px -18px; padding: 12px 18px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); }
+  .sheet-actions .btn { flex: 1; }
+  .sheet-actions .spacer { display: none; }
+}
 #login { position: fixed; inset: 0; background: var(--bg); z-index: 70; display: flex; align-items: center; justify-content: center; padding: 16px; }
 .login-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 22px; max-width: 380px; width: 100%; display: flex; flex-direction: column; gap: 12px; color: var(--ink); }
 .login-card h2 { margin: 0; font-family: var(--font-display); font-size: 26px; }
@@ -216,14 +236,14 @@ select, input[type="text"], input[type="number"], input[type="date"] { padding: 
     <div class="top-actions">
       <button type="button" class="btn" id="btnTicket" hidden>Importer un ticket</button>
       <input type="file" id="ticketFile" accept="image/*" multiple hidden>
-      <button type="button" class="btn" id="btnScan">Scanner un code-barres</button>
-      <button type="button" class="btn primary" id="btnAdd">+ Ajouter un produit</button>
+      <button type="button" class="btn primary" id="btnScan">Scanner</button>
+      <button type="button" class="btn" id="btnAdd">+ Ajouter</button>
     </div>
   </header>
 
   <section class="finder">
     <label for="q">Ai-je déjà ce produit ?</label>
-    <input id="q" type="search" placeholder="Tape un nom avant d'acheter : pâtes, lait, riz…" autocomplete="off">
+    <input id="q" type="search" placeholder="Pâtes, lait, riz…" autocomplete="off">
     <p class="finder-msg" id="finderMsg" aria-live="polite" hidden></p>
   </section>
 
