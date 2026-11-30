@@ -1,63 +1,63 @@
 <!doctype html><html lang="fr"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Garde-manger</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bitter:wght@500;600;700&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap">
 <style>
 /* Layout: une colonne, comme une feuille d'inventaire. Recherche "Ai-je déjà ?" en tête, puis onglets Inventaire / Courses, lignes de produits avec compteur +/-. */
 :root {
-  --bg: #EDF1EE;
-  --surface: #F8FAF8;
+  --bg: #F5F6F3;
+  --surface: #FBFBF9;
   --field: #FFFFFF;
-  --ink: #14211A;
-  --muted: #55665D;
-  --line: #D1DCD4;
-  --accent: #1D6A4D;
-  --accent-ink: #FFFFFF;
-  --ok-bg: #D5EBDD;
-  --ok-fg: #14543B;
-  --warn-bg: #F6E7C3;
-  --warn-fg: #6B4A00;
-  --crit-bg: #F6D5D0;
-  --crit-fg: #8A2318;
-  --neutral-bg: #E0E7E2;
-  --font-display: 'Bricolage Grotesque', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
-  --font-body: 'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ink: #1D1F1E;
+  --muted: #5F6663;
+  --line: #D4D8D3;
+  --accent: #1D1F1E;
+  --accent-ink: #F5F6F3;
+  --ok-bg: #E3EDE7;
+  --ok-fg: #2E5B45;
+  --warn-bg: #F4E9CB;
+  --warn-fg: #7A5200;
+  --crit-bg: #F7E1DD;
+  --crit-fg: #B8321F;
+  --neutral-bg: #E7EAE6;
+  --font-display: 'Bitter', Georgia, 'Times New Roman', serif;
+  --font-body: 'Source Sans 3', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0F1713;
-    --surface: #17211B;
-    --field: #0F1713;
-    --ink: #E6EFE9;
-    --muted: #9AB0A4;
-    --line: #2A3A31;
-    --accent: #5CC596;
-    --accent-ink: #0B1A13;
-    --ok-bg: #1B3A2B;
-    --ok-fg: #9FE0BF;
-    --warn-bg: #3A2F10;
-    --warn-fg: #F0CB74;
-    --crit-bg: #40201C;
-    --crit-fg: #FFB1A5;
-    --neutral-bg: #223028;
+    --bg: #121413;
+    --surface: #1A1D1B;
+    --field: #121413;
+    --ink: #ECEEEA;
+    --muted: #A2AAA6;
+    --line: #2E3431;
+    --accent: #ECEEEA;
+    --accent-ink: #121413;
+    --ok-bg: #1E3328;
+    --ok-fg: #9FD3B5;
+    --warn-bg: #35290F;
+    --warn-fg: #E9C46A;
+    --crit-bg: #3A1F1B;
+    --crit-fg: #FF9C8A;
+    --neutral-bg: #232826;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0F1713;
-  --surface: #17211B;
-  --field: #0F1713;
-  --ink: #E6EFE9;
-  --muted: #9AB0A4;
-  --line: #2A3A31;
-  --accent: #5CC596;
-  --accent-ink: #0B1A13;
-  --ok-bg: #1B3A2B;
-  --ok-fg: #9FE0BF;
-  --warn-bg: #3A2F10;
-  --warn-fg: #F0CB74;
-  --crit-bg: #40201C;
-  --crit-fg: #FFB1A5;
-  --neutral-bg: #223028;
+  --bg: #121413;
+  --surface: #1A1D1B;
+  --field: #121413;
+  --ink: #ECEEEA;
+  --muted: #A2AAA6;
+  --line: #2E3431;
+  --accent: #ECEEEA;
+  --accent-ink: #121413;
+  --ok-bg: #1E3328;
+  --ok-fg: #9FD3B5;
+  --warn-bg: #35290F;
+  --warn-fg: #E9C46A;
+  --crit-bg: #3A1F1B;
+  --crit-fg: #FF9C8A;
+  --neutral-bg: #232826;
   color-scheme: dark;
 }
 
@@ -196,12 +196,52 @@ select, input[type="text"], input[type="number"], input[type="date"] { padding: 
 .shop-foot { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
 
 /* La fenêtre de scan (caméra, zoom, torche) vient maintenant du module partagé barcode-scanner.js */
+/* ---- Style « Bocal » (voir STYLE.md) ---- */
+body { font-size: 17px; }
+.top h1 { font-weight: 700; letter-spacing: -0.01em; }
+.btn { border: 1.5px solid var(--ink); background: var(--field); border-radius: 999px; font-weight: 700; }
+.btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.btn.danger { border-color: var(--crit-fg); }
+.finder { background: none; border: 0; padding: 0; }
+.finder label { font-style: italic; font-weight: 500; font-size: 18px; color: var(--muted); }
+.finder input { border: 0; border-bottom: 1.5px solid var(--ink); border-radius: 0; background: transparent; padding: 8px 0; margin-top: 2px; }
+.tab { font-weight: 700; }
+.tab[aria-selected="true"] { border-bottom-color: var(--ink); }
+.chip { border-width: 1.5px; font-weight: 600; }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+select, input[type="text"], input[type="number"], input[type="date"] { border-width: 1.5px; border-radius: 8px; }
+.grp { font-family: var(--font-body); font-size: 13px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); margin: 28px 0 2px; gap: 10px; }
+.grp::before, .grp::after { content: ""; flex: 1; border-top: 1.5px solid var(--ink); }
+.grp::before { max-width: 22px; }
+.grp .count { background: none; padding: 0; color: inherit; font-size: inherit; }
+.row.bocal { grid-template-columns: 64px minmax(0, 1fr) auto; column-gap: 14px; padding: 12px 0; }
+.row.bocal .main { grid-column: 2; display: flex; flex-direction: column; gap: 2px; }
+.row.bocal .badges { margin-top: 6px; }
+.row.bocal .qty { grid-column: 3; grid-row: 1; flex-direction: column; gap: 6px; border: 0; background: none; align-self: center; }
+.row.bocal .sceau { grid-column: 1; grid-row: 1; }
+.name { font-family: var(--font-display); font-weight: 700; font-size: 19px; line-height: 1.25; }
+.sceau { width: 60px; height: 60px; border-radius: 50%; border: 2px solid var(--ink); display: grid; place-items: center; position: relative; font: 700 24px/1 var(--font-display); font-variant-numeric: tabular-nums; transform: rotate(-4deg); }
+.sceau::after { content: ""; position: absolute; inset: 4px; border: 1px solid currentColor; border-radius: 50%; }
+.sceau.long { font-size: 17px; }
+.sceau.v { color: var(--crit-fg); border-color: var(--crit-fg); }
+.step { width: 38px; height: 38px; border: 1.5px solid var(--ink); border-radius: 50%; font-size: 21px; display: grid; place-items: center; padding: 0; background: var(--field); }
+.badge { background: none; padding: 0; border-radius: 0; color: var(--muted); font-size: 14px; font-weight: 600; }
+.badge.ok, .badge.warn, .badge.crit { background: none; border: 1.5px solid currentColor; border-radius: 2px; padding: 1px 7px; font-size: 12px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; transform: rotate(-2deg); }
+.badge.ok { color: var(--ok-fg); } .badge.warn { color: var(--warn-fg); } .badge.crit { color: var(--crit-fg); }
+.badge.btn-date { border: 1.5px dashed var(--muted); padding: 2px 8px; border-radius: 2px; text-transform: none; letter-spacing: 0; font-size: 13px; transform: none; }
+.sheet { border-radius: 14px 14px 0 0; }
+.sheet h2, .empty h2 { font-family: var(--font-display); font-weight: 700; }
+.count { font-weight: 700; }
+
 /* ---- Ajustements téléphone ---- */
 .chips.scroll { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px; }
 .chips.scroll::-webkit-scrollbar { display: none; }
 .chips.scroll .chip { flex: none; }
 @media (max-width: 560px) {
+  .app { gap: 14px; }
   .top h1 { font-size: 28px; }
+  .finder label { font-size: 16px; }
+  .finder input { padding: 4px 0 8px; }
   .top { gap: 8px; }
   .top > div:first-child { width: 100%; }
   .top-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
@@ -623,14 +663,15 @@ select, input[type="text"], input[type="number"], input[type="date"] { padding: 
     return out.join('');
   }
   function rowHtml(it) {
-    return '<li class="row" data-id="' + esc(it.id) + '">' +
+    var e = etat(it), q = fmtNum(it.quantite);
+    return '<li class="row bocal" data-id="' + esc(it.id) + '">' +
+      '<div class="sceau' + (e.vide ? ' v' : '') + (q.length > 3 ? ' long' : '') + '" aria-hidden="true">' + esc(q) + '</div>' +
       '<div class="main"><button type="button" class="name" data-act="edit">' + esc(it.nom) + '</button>' +
-      '<div class="meta">' + esc(it.lieu) + ' · ' + esc(it.categorie) + '</div></div>' +
-      '<div class="badges">' + badgesHtml(it) + courseBtn(it) + '</div>' +
+      '<div class="meta">' + esc(qteTexte(it)) + ' · ' + esc(it.lieu) + ' · ' + esc(it.categorie) + '</div>' +
+      '<div class="badges">' + badgesHtml(it) + courseBtn(it) + '</div></div>' +
       '<div class="qty" role="group" aria-label="Quantité de ' + esc(it.nom) + '">' +
-      '<button type="button" class="step" data-act="dec" aria-label="Retirer">−</button>' +
-      '<div class="val"><strong>' + fmtNum(it.quantite) + '</strong><span>' + esc(uLabel(it)) + '</span></div>' +
-      '<button type="button" class="step" data-act="inc" aria-label="Ajouter">+</button></div></li>';
+      '<button type="button" class="step" data-act="inc" aria-label="Ajouter 1 ' + esc(it.nom) + '">+</button>' +
+      '<button type="button" class="step" data-act="dec" aria-label="Retirer 1 ' + esc(it.nom) + '">−</button></div></li>';
   }
 
   function renderSub() {
