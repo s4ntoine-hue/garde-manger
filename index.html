@@ -233,6 +233,72 @@ select, input[type="text"], input[type="number"], input[type="date"] { border-wi
 .sheet h2, .empty h2 { font-family: var(--font-display); font-weight: 700; }
 .count { font-weight: 700; }
 
+/* ---- Onglets par emplacement, dates surlignées, code couleur par catégorie ---- */
+:root {
+  --marker: #FFE45C;
+  --c0: #A87A00;
+  --c1: #5B6470;
+  --c2: #1F5FA8;
+  --c3: #8C2F4B;
+  --c4: #2F7A3A;
+  --c5: #9B3F8F;
+  --c6: #0B7A80;
+  --c7: #7A4A22;
+  --c8: #3F4FC0;
+  --c9: #5F6663;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --marker: rgba(233, 196, 106, 0.38);
+    --c0: #E0B23C;
+    --c1: #A5AFBC;
+    --c2: #6CAEF0;
+    --c3: #E07C9A;
+    --c4: #6FCB7A;
+    --c5: #D590CC;
+    --c6: #4FC7CF;
+    --c7: #C99567;
+    --c8: #8E9BFF;
+    --c9: #A2AAA6;
+  }
+}
+:root[data-theme="dark"] {
+  --marker: rgba(233, 196, 106, 0.38);
+  --c0: #E0B23C;
+  --c1: #A5AFBC;
+  --c2: #6CAEF0;
+  --c3: #E07C9A;
+  --c4: #6FCB7A;
+  --c5: #D590CC;
+  --c6: #4FC7CF;
+  --c7: #C99567;
+  --c8: #8E9BFF;
+  --c9: #A2AAA6;
+}
+[data-cat="0"] { --cat: var(--c0); }
+[data-cat="1"] { --cat: var(--c1); }
+[data-cat="2"] { --cat: var(--c2); }
+[data-cat="3"] { --cat: var(--c3); }
+[data-cat="4"] { --cat: var(--c4); }
+[data-cat="5"] { --cat: var(--c5); }
+[data-cat="6"] { --cat: var(--c6); }
+[data-cat="7"] { --cat: var(--c7); }
+[data-cat="8"] { --cat: var(--c8); }
+[data-cat="9"] { --cat: var(--c9); }
+.onglets { flex-wrap: nowrap; overflow-x: auto; gap: 4px; padding: 0; border-bottom: 1.5px solid var(--ink); margin-top: 8px; scrollbar-width: none; }
+.onglets::-webkit-scrollbar { display: none; }
+.onglets .chip { flex: none; border: 1.5px solid var(--ink); border-bottom: 0; border-radius: 10px 10px 0 0; background: var(--neutral-bg); min-height: 42px; padding: 6px 13px; }
+.onglets .chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.fiche { background: var(--field); border: 1.5px solid var(--ink); border-top: 0; border-radius: 0 0 8px 8px; padding: 0 14px 4px; }
+.fiche .row.bocal:last-child { border-bottom: 0; }
+.fiche .grp:first-child { margin-top: 16px; }
+.row.bocal .badges { gap: 6px 8px; align-items: center; }
+.row.bocal .badge.btn-date { font-size: 12.5px; padding: 1px 6px; }
+.badge.date { font-variant-numeric: tabular-nums; color: var(--ink); background: linear-gradient(transparent 58%, var(--marker) 58%); padding: 0 3px; }
+.row.bocal .sceau { color: var(--cat, var(--ink)); border-color: var(--cat, var(--ink)); }
+.row.bocal .sceau.v { border-style: dashed; }
+.cat::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--cat, var(--muted)); margin-right: 5px; vertical-align: 0; }
+
 /* ---- Ajustements téléphone ---- */
 .chips.scroll { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px; }
 .chips.scroll::-webkit-scrollbar { display: none; }
@@ -301,7 +367,6 @@ select, input[type="text"], input[type="number"], input[type="date"] { border-wi
         <button type="button" class="chip" data-statut="perime" aria-pressed="false">Périmés</button>
         <button type="button" class="chip" data-statut="sans" aria-pressed="false">Sans date</button>
       </div>
-      <div class="chips" id="lieuChips" role="group" aria-label="Filtrer par emplacement"></div>
       <div class="selects">
         
         <select id="selTri" aria-label="Trier par">
@@ -315,6 +380,7 @@ select, input[type="text"], input[type="number"], input[type="date"] { border-wi
       <span>Les produits affichés sont des exemples.</span>
       <button type="button" class="link" id="btnDelEx">Supprimer les exemples</button>
     </div>
+    <div class="chips onglets" id="lieuChips" role="group" aria-label="Voir par emplacement de stockage"></div>
     <div id="invBody"></div>
   </section>
 
@@ -657,17 +723,18 @@ select, input[type="text"], input[type="number"], input[type="date"] { border-wi
       else if (d === 0) out.push("<span class=\"badge warn\">Expire aujourd'hui</span>");
       else if (d === 1) out.push('<span class="badge warn">Expire demain</span>');
       else if (e.bientot) out.push('<span class="badge warn">Expire dans ' + d + ' j</span>');
-      else out.push('<span class="badge">Avant le ' + esc(fmtDate(it.peremption)) + '</span>');
+      else out.push('<span class="badge date">Avant ' + esc(it.peremption.split('-').reverse().join('/')) + '</span>');
     }
     if (it.quantite > 0 && !it.peremption) out.push('<button type="button" class="badge btn-date" data-act="date">Ajouter la date</button>');
     return out.join('');
   }
   function rowHtml(it) {
     var e = etat(it), q = fmtNum(it.quantite);
-    return '<li class="row bocal" data-id="' + esc(it.id) + '">' +
+    var ci = CATS.indexOf(it.categorie); if (ci < 0) ci = CATS.length - 1;
+    return '<li class="row bocal" data-id="' + esc(it.id) + '" data-cat="' + ci + '">' +
       '<div class="sceau' + (e.vide ? ' v' : '') + (q.length > 3 ? ' long' : '') + '" aria-hidden="true">' + esc(q) + '</div>' +
       '<div class="main"><button type="button" class="name" data-act="edit">' + esc(it.nom) + '</button>' +
-      '<div class="meta">' + esc(qteTexte(it)) + ' · ' + esc(it.lieu) + ' · ' + esc(it.categorie) + '</div>' +
+      '<div class="meta">' + esc(qteTexte(it)) + ' · ' + esc(it.lieu) + ' · <span class="cat">' + esc(it.categorie) + '</span></div>' +
       '<div class="badges">' + badgesHtml(it) + courseBtn(it) + '</div></div>' +
       '<div class="qty" role="group" aria-label="Quantité de ' + esc(it.nom) + '">' +
       '<button type="button" class="step" data-act="inc" aria-label="Ajouter 1 ' + esc(it.nom) + '">+</button>' +
@@ -715,6 +782,7 @@ select, input[type="text"], input[type="number"], input[type="date"] { border-wi
   function renderInv() {
     var body = $('invBody');
     $('filters').hidden = !!q || !items.length;
+    $('lieuChips').hidden = !!q || !items.length;
     renderLieuChips();
     $('exBanner').hidden = !items.some(function (i) { return i.exemple; });
     if (!loaded) { body.innerHTML = '<p class="plain">Chargement du garde-manger…</p>'; return; }
@@ -726,10 +794,12 @@ select, input[type="text"], input[type="number"], input[type="date"] { border-wi
       return;
     }
     var list = visibles();
+    body.className = '';
     if (!list.length) {
       body.innerHTML = '<p class="plain">' + (q ? 'Aucun produit « ' + esc(q) + ' » dans l\'inventaire.' : 'Aucun produit ne correspond à ce filtre.') + '</p>';
       return;
     }
+    body.className = 'fiche';
     if (tri === 'lieu' && !lieuF && !q) {
       body.innerHTML = grpHtml(lieux().map(function (l) { return { titre: l, list: list.filter(function (i) { return i.lieu === l; }) }; }).filter(function (g) { return g.list.length; }), rowHtml);
     } else {

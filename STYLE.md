@@ -40,3 +40,23 @@ Le mode clair ou sombre suit le réglage du téléphone.
 
 ## Ton des textes
 Tutoiement, phrases courtes. Un bouton nomme son action (« Scanner », « + Ajouter »). Une erreur dit le problème et ce qu'on peut faire.
+
+## Ajouts (30/11/2026)
+- **Onglets par emplacement :** « Tous · Placard · Frigo · Congélateur » en onglets de fiches, collés à la liste qui forme la fiche en dessous (contour d'encre, fond `--field`).
+- **Dates surlignées :** une date de péremption normale (« Avant 12/12/2026 ») est surlignée au marqueur jaune (`--marker`) ; les alertes restent des tampons.
+- **Code couleur par catégorie :** la couleur du sceau de quantité et du point devant la catégorie suit la catégorie du produit (`--c0` à `--c9`). Un stock épuisé garde la couleur de sa catégorie mais passe en cercle pointillé, avec le tampon rouge « Épuisé ».
+
+| Catégorie | Clair | Sombre |
+|---|---|---|
+| Féculents et pâtes | #A87A00 | #E0B23C |
+| Conserves | #5B6470 | #A5AFBC |
+| Produits laitiers | #1F5FA8 | #6CAEF0 |
+| Viandes et poissons | #8C2F4B | #E07C9A |
+| Fruits et légumes | #2F7A3A | #6FCB7A |
+| Épicerie sucrée | #9B3F8F | #D590CC |
+| Boissons | #0B7A80 | #4FC7CF |
+| Condiments et épices | #7A4A22 | #C99567 |
+| Surgelés | #3F4FC0 | #8E9BFF |
+| Autre | #5F6663 | #A2AAA6 |
+
+Règle : le rouge `--crit-fg` et l'ocre `--warn-fg` sont réservés aux tampons d'alerte ; aucune catégorie n'utilise ces teintes.
