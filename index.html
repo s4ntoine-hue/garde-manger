@@ -352,7 +352,7 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
     </div>
     <div class="top-actions">
       <button type="button" class="btn" id="btnTicket" hidden>Importer un ticket</button>
-      <input type="file" id="ticketFile" accept="image/*" multiple hidden>
+      <input type="file" id="ticketFile" accept="image/*,application/pdf,.pdf" multiple hidden>
       <button type="button" class="btn primary" id="btnScan">Scanner</button>
       <button type="button" class="btn" id="btnAdd">+ Ajouter</button>
     </div>
@@ -1192,11 +1192,69 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
   }
   async function ocrDate(file) { return analyserDates(await texteDe(file, 2200)); }
 
+  /* ---------- ticket en PDF (e-ticket reçu par e-mail) ---------- */
+  var PDFJS_VER = '3.11.174', pdfLoading = null;
+  function erreurCode(c) { var e = new Error(c); e.code = c; return e; }
+  function chargerPdfjs() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    if (pdfLoading) return pdfLoading;
+    var base = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/' + PDFJS_VER + '/';
+    pdfLoading = new Promise(function (ok, ko) {
+      var sc = document.createElement('script');
+      sc.src = base + 'pdf.min.js';
+      sc.onload = function () {
+        if (!window.pdfjsLib) { pdfLoading = null; ko(erreurCode('pdf_missing')); return; }
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.js';
+        ok(window.pdfjsLib);
+      };
+      sc.onerror = function () { pdfLoading = null; ko(erreurCode('pdf_missing')); };
+      document.head.appendChild(sc);
+    });
+    return pdfLoading;
+  }
+  function estPdf(f) { return f.type === 'application/pdf' || /\.pdf$/i.test(f.name || ''); }
+  async function texteDePdf(file, signal) {
+    var lib = await chargerPdfjs();
+    var doc = await lib.getDocument({ data: await file.arrayBuffer() }).promise;
+    var n = Math.min(doc.numPages, 6), out = [], p, page;
+    for (p = 1; p <= n; p++) {
+      page = await doc.getPage(p);
+      var tc = await page.getTextContent(), rows = [];
+      tc.items.forEach(function (it) {
+        if (!it.str || !it.str.trim()) return;
+        var y = it.transform[5], x = it.transform[4];
+        var r = rows.find(function (q) { return Math.abs(q.y - y) < 3; });
+        if (!r) { r = { y: y, cells: [] }; rows.push(r); }
+        r.cells.push({ x: x, s: it.str.trim() });
+      });
+      rows.sort(function (a, b) { return b.y - a.y; });
+      rows.forEach(function (r) {
+        r.cells.sort(function (a, b) { return a.x - b.x; });
+        out.push(r.cells.map(function (c) { return c.s; }).join(' '));
+      });
+    }
+    var txt = out.join('\n');
+    if (txt.replace(/\s/g, '').length >= 40) return txt;
+    /* PDF sans texte (scan) : on dessine chaque page puis on la lit par OCR */
+    var w = await getOcr(), res = [];
+    for (p = 1; p <= n; p++) {
+      if (signal && signal.aborted) throw erreurCode('cancelled');
+      page = await doc.getPage(p);
+      var vp = page.getViewport({ scale: 2 });
+      var c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+      await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+      res.push(((await w.recognize(c)).data || {}).text || '');
+    }
+    return res.join('\n');
+  }
+
   var LIGNE_IGNOREE = /total|tva|carte|\bcb\b|esp[eè]ces|rendu|monnaie|remise|fid[eé]lit|point|ticket|merci|siret|\btel\b|www|bancaire|net [àa] payer|\bsac\b|consigne|euro|paiement|avantage|cagnotte|r[eé]duction|code|n°|caisse|\bnb\b|articles?\b/i;
   function analyserTicket(txt) {
     var out = [];
     String(txt || '').split(/\r?\n/).forEach(function (l) {
       var s = l.replace(/\s+/g, ' ').trim();
+      var mq = s.match(/^(\d{1,2})\s*[xX*]\s*\d{1,3}[.,]\d{2}/);
+      if (mq && out.length) { out[out.length - 1].quantite = Number(mq[1]); return; }
       if (s.length < 5 || LIGNE_IGNOREE.test(s)) return;
       if (/^\d+[.,]\d+\s*(kg|g)\b/i.test(s) || /kg\s*[xX*]/.test(s)) return;
       var m = s.match(/(\d{1,3}[.,]\d{2})\s*(?:€|eur|[a-z]{1,2})?\s*-?$/i);
@@ -1217,7 +1275,7 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
     var all = [];
     for (var i = 0; i < files.length; i++) {
       if (signal && signal.aborted) { var e = new Error('stop'); e.code = 'cancelled'; throw e; }
-      all = all.concat(analyserTicket(await texteDe(files[i], 2400)));
+      all = all.concat(analyserTicket(estPdf(files[i]) ? await texteDePdf(files[i], signal) : await texteDe(files[i], 2400)));
     }
     return all;
   }
@@ -1275,7 +1333,7 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
     } else if (etat === 'err') {
       body.innerHTML = '<div class="tk-state"><p class="tk-err">' + esc(msg) + '</p><button type="button" class="btn" data-tk="close">Fermer</button></div>';
     } else if (etat === 'vide') {
-      body.innerHTML = '<div class="tk-state"><p>Aucun produit n\'a été reconnu sur cette photo. Prends le ticket à plat, bien éclairé, en entier, puis réessaie.</p><button type="button" class="btn" data-tk="close">Fermer</button></div>';
+      body.innerHTML = '<div class="tk-state"><p>Aucun produit n\'a été reconnu. Pour une photo : ticket à plat, bien éclairé, en entier. Pour un PDF : envoie-moi un exemple pour que j\'adapte la lecture à ton enseigne.</p><button type="button" class="btn" data-tk="close">Fermer</button></div>';
     } else {
       var tri = items.slice().sort(function (a, b) { return a.nom.localeCompare(b.nom, 'fr'); });
       var opts = tri.map(function (i) { return { id: i.id, nom: i.nom }; });
@@ -1306,6 +1364,7 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
     image_rejected: 'La photo est refusée (format ou taille). Essaie avec une autre photo.',
     refused: "Claude n'a pas pu traiter cette photo. Essaie avec une photo plus nette du ticket.",
     ocr_missing: 'Le lecteur de texte n\'est pas chargé. Vérifie la connexion internet et recharge la page.',
+    pdf_missing: 'Le lecteur de PDF n\'est pas chargé. Vérifie la connexion internet et réessaie.',
     invalid_json: 'La lecture a échoué. Réessaie avec une photo plus nette.',
     empty_completion: 'La lecture a échoué. Réessaie avec une photo plus nette.',
     images_unavailable: "L'envoi de photos n'est pas disponible ici."
