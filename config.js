@@ -4,6 +4,6 @@
 //   key : la clé "anon" / "publishable" (JAMAIS la clé "service_role")
 // Tant que ces deux valeurs sont vides, l'appli fonctionne en mode local (sur cet appareil seulement).
 window.GM_CONFIG = {
-  url: "",
-  key: ""
+  url: "https://hmtruskgcemwxbviwmcd.supabase.co/rest/v1/",
+  key: "sb_publishable_8s5nBaqwDG1jzufCtRN5tA_V85oz-JF"
 };
