@@ -329,6 +329,17 @@ select, input[type="text"], input[type="number"], input[type="date"] { border-wi
 .login-card label { font-size: 14px; color: var(--muted); margin-bottom: -6px; }
 .login-card input { font: inherit; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); color: var(--ink); }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; z-index: 60; max-width: calc(100% - 32px); font-size: 14.5px; }
+
+/* Niveau du produit entamé + champ date mobile */
+.jauge { display: inline-block; width: 12px; height: 17px; border: 1.5px solid currentColor; border-radius: 3px; background: linear-gradient(to top, var(--cat, currentColor) var(--p), transparent var(--p)); flex: none; }
+.badge.niv { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; border: 1.5px solid var(--line); border-radius: 999px; padding: 1px 10px 1px 7px; background: none; color: var(--ink); font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; transform: none; }
+.badge.niv[data-n="0.25"] { color: var(--warn-fg); border-color: currentColor; }
+.niveaux { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.niveaux .chip { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 6px 4px; min-height: 44px; font-size: 15px; }
+.niveaux .chip[aria-pressed="true"] .jauge { --cat: var(--bg); }
+.field .lbl { font-size: 13px; font-weight: 600; color: var(--muted); }
+input[type="date"] { min-width: 0; max-width: 100%; -webkit-appearance: none; appearance: none; text-align: left; }
+input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 </style>
 
 <div class="app">
@@ -447,6 +458,10 @@ select, input[type="text"], input[type="number"], input[type="date"] { border-wi
           <label for="f_seuil">Stock minimum</label>
           <input type="number" id="f_seuil" inputmode="decimal" min="0" step="any" value="0">
         </div>
+        <div class="field wide">
+          <span class="lbl" id="f_niv_lbl">Niveau du produit entamé</span>
+          <div class="niveaux" id="f_niveau" role="group" aria-labelledby="f_niv_lbl"></div>
+        </div>
         <div class="field wide" id="dateBox" hidden>
           <button type="button" class="btn" id="btnDatePhoto">Lire la date sur une photo</button>
           <input type="file" id="dateFile" accept="image/*" hidden>
@@ -557,6 +572,13 @@ select, input[type="text"], input[type="number"], input[type="date"] { border-wi
     if (d.getFullYear() !== new Date().getFullYear()) opts.year = 'numeric';
     return d.toLocaleDateString('fr-FR', opts);
   }
+  /* ---------- niveau du produit entamé ---------- */
+  var NIVEAUX = [
+    { v: 1, t: 'Plein', l: 'plein' }, { v: 0.75, t: '¾', l: 'aux trois quarts plein' },
+    { v: 0.5, t: '½', l: 'à moitié plein' }, { v: 0.25, t: '¼', l: 'presque vide (un quart)' }
+  ];
+  function niveauDe(v) { return NIVEAUX.find(function (n) { return n.v === v; }) || NIVEAUX[0]; }
+  function jaugeHtml(v) { return '<span class="jauge" style="--p:' + Math.round(v * 100) + '%" aria-hidden="true"></span>'; }
   function etat(it) {
     var d = it.quantite > 0 ? jours(it.peremption) : null;
     return {
@@ -584,6 +606,7 @@ select, input[type="text"], input[type="number"], input[type="date"] { border-wi
       categorie: x.categorie || 'Autre',
       peremption: x.peremption || '',
       seuil: x.seuil === undefined ? 1 : (Number(x.seuil) || 0),
+      niveau: [0.25, 0.5, 0.75, 1].indexOf(Number(x.niveau)) >= 0 ? Number(x.niveau) : 1,
       ean: canon(x.ean),
       exemple: !!x.exemple
     };
@@ -632,8 +655,8 @@ select, input[type="text"], input[type="number"], input[type="date"] { border-wi
     qte = Math.max(0, round2(qte));
     if (qte === it.quantite) return;
     it.quantite = qte;
-    var vide = qte === 0 && !!it.peremption;
-    if (vide) it.peremption = '';
+    var vide = qte === 0 && (!!it.peremption || it.niveau < 1);
+    if (vide) { it.peremption = ''; it.niveau = 1; }
     render();
     if (mode === 'local') { persistLocal(); return; }
     var p = pend.get(id);
@@ -641,9 +664,17 @@ select, input[type="text"], input[type="number"], input[type="date"] { border-wi
     var entry = { q: qte, vide: vide || !!(p && p.vide) };
     entry.t = setTimeout(async function () {
       pend.delete(id);
-      try { await col.doc(id).update(entry.vide ? { quantite: qte, peremption: '' } : { quantite: qte }); } catch (e) { writeError(e); }
+      try { await col.doc(id).update(entry.vide ? { quantite: qte, peremption: '', niveau: 1 } : { quantite: qte }); } catch (e) { writeError(e); }
     }, 400);
     pend.set(id, entry);
+  }
+  async function setNiveau(id, v) {
+    var it = items.find(function (x) { return x.id === id; });
+    if (!it || it.niveau === v) return;
+    it.niveau = v;
+    render();
+    if (mode === 'local') { persistLocal(); return; }
+    try { await col.doc(id).update({ niveau: v }); } catch (e) { writeError(e); }
   }
   async function chargerExemples() {
     if (!mode) return;
@@ -726,6 +757,7 @@ select, input[type="text"], input[type="number"], input[type="date"] { border-wi
       else out.push('<span class="badge date">Avant ' + esc(it.peremption.split('-').reverse().join('/')) + '</span>');
     }
     if (it.quantite > 0 && !it.peremption) out.push('<button type="button" class="badge btn-date" data-act="date">Ajouter la date</button>');
+    if (it.quantite > 0) { var nv = niveauDe(it.niveau); out.push('<button type="button" class="badge niv" data-act="niveau" data-n="' + nv.v + '" aria-label="Niveau : ' + esc(nv.l) + '. Appuie pour changer">' + jaugeHtml(nv.v) + esc(nv.t) + '</button>'); }
     return out.join('');
   }
   function rowHtml(it) {
@@ -764,7 +796,7 @@ select, input[type="text"], input[type="number"], input[type="date"] { border-wi
     var inStock = m.filter(function (i) { return i.quantite > 0; });
     el.hidden = false;
     if (inStock.length) {
-      var noms = inStock.slice(0, 3).map(function (i) { return esc(i.nom) + ' (' + esc(qteTexte(i)) + ')'; }).join(', ');
+      var noms = inStock.slice(0, 3).map(function (i) { return esc(i.nom) + ' (' + esc(qteTexte(i)) + (i.niveau < 1 ? ', ' + esc(niveauDe(i.niveau).l) : '') + ')'; }).join(', ');
       if (inStock.length > 3) noms += ' et ' + (inStock.length - 3) + ' autre' + (inStock.length - 3 > 1 ? 's' : '');
       el.className = 'finder-msg ok';
       el.innerHTML = 'Oui, tu en as déjà : ' + noms + '.';
@@ -839,6 +871,17 @@ select, input[type="text"], input[type="number"], input[type="date"] { border-wi
     box.hidden = false;
     box.innerHTML = 'Tu as déjà « ' + esc(ex.nom) + ' » (' + esc(qteTexte(ex)) + ', ' + esc(ex.lieu) + '). <button type="button" class="link" data-id="' + esc(ex.id) + '">Modifier ce produit</button> plutôt que d\'en créer un second.';
   }
+  var niveauForm = 1;
+  function setNiveauForm(v) {
+    niveauForm = v;
+    $('f_niveau').innerHTML = NIVEAUX.map(function (n) {
+      return '<button type="button" class="chip niv-opt" data-n="' + n.v + '" aria-pressed="' + (n.v === v) + '" aria-label="' + esc(n.t === 'Plein' ? 'Plein' : n.l) + '">' + jaugeHtml(n.v) + '<span>' + esc(n.t) + '</span></button>';
+    }).join('');
+  }
+  $('f_niveau').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-n]');
+    if (b) setNiveauForm(Number(b.dataset.n));
+  });
   function openSheet(id, prefill, ean) {
     editingId = id || null;
     deleteArmed = false;
@@ -851,6 +894,7 @@ select, input[type="text"], input[type="number"], input[type="date"] { border-wi
     $('f_cat').value = it ? it.categorie : 'Autre';
     $('f_date').value = it ? it.peremption : '';
     $('f_seuil').value = it ? it.seuil : 0;
+    setNiveauForm(it ? it.niveau : 1);
     $('f_ean').value = it ? it.ean : (ean || '');
     $('dateMsg').textContent = '';
     $('dateBox').hidden = !sampleFn;
@@ -871,17 +915,35 @@ select, input[type="text"], input[type="number"], input[type="date"] { border-wi
     setTimeout(function () { $('f_nom').focus(); }, 0);
   }
   /* ---------- remplissage automatique via Open Food Facts (base publique de produits) ---------- */
+  /* Catégorie : d'abord les étiquettes d'Open Food Facts (précises), puis le nom du produit. */
   function catDepuisOff(tags, nomTxt) {
-    var t = (tags || []).join(' ') + ' ' + norm(nomTxt || '');
-    var r = [
-      [/frozen|surgel/, 'Surgelés'], [/beverage|boisson|water|eaux|juice|jus|soda|biere|beer|wine|vin/, 'Boissons'],
-      [/dairies|laitier|yaourt|yogurt|cheese|fromage|milk|lait|cream|creme|butter|beurre/, 'Produits laitiers'],
-      [/meat|viande|fish|poisson|sausage|jambon|ham|charcuterie/, 'Viandes et poissons'],
-      [/fruit|vegetable|legume/, 'Fruits et légumes'], [/pasta|pates|rice|riz|cereal|noodle|flour|farine|bread|pain/, 'Féculents et pâtes'],
-      [/canned|conserve/, 'Conserves'], [/sauce|condiment|spice|epice|vinegar|vinaigre|oil|huile|mustard|moutarde/, 'Condiments et épices'],
-      [/snack|sweet|sucre|chocolate|chocolat|biscuit|cookie|candy|bonbon|spread|confiture|jam|honey|miel/, 'Épicerie sucrée']
-    ];
-    for (var k = 0; k < r.length; k++) if (r[k][0].test(t)) return r[k][1];
+    var tg = ' ' + (tags || []).map(function (x) { return String(x).replace(/^[a-z]{2}:/, ''); }).join(' ') + ' ';
+    function T(re) { return re.test(tg); }
+    var fromTags = null;
+    if (tg.trim()) {
+      if (T(/ (frozen|surgel)/)) fromTags = 'Surgelés';
+      else if (T(/ (canned|conserve|preserved)/)) fromTags = 'Conserves';
+      else if (T(/ (beverages|waters|mineral-waters|spring-waters|sodas|carbonated-drinks|juices|fruit-juices|fruit-based-beverages|teas|iced-teas|coffees|beers|wines|alcoholic-beverages|energy-drinks|sweetened-beverages|unsweetened-beverages|non-alcoholic-beverages|plant-based-milk-alternatives|syrups) /) || T(/-(drinks|juices|sodas) /)) fromTags = 'Boissons';
+      else if (T(/ (dairies|milks|cheeses|yogurts|fermented-milk-products|creams|butters|eggs|dairy-desserts) /)) fromTags = 'Produits laitiers';
+      else if (T(/ (meats|meats-and-their-products|fishes|fish-and-seafood|seafood|poultries|sausages|hams|charcuteries|cured-meats|prepared-meats) /)) fromTags = 'Viandes et poissons';
+      else if (T(/ (sauces|condiments|spices|herbs|vinegars|oils|vegetable-oils|olive-oils|oils-and-fats|mustards|salts|seasonings|bouillons|ketchup|mayonnaises) /)) fromTags = 'Condiments et épices';
+      else if (T(/ (salty-snacks|appetizers|crisps|chips-and-fries) /)) fromTags = 'Autre';
+      else if (T(/ (snacks|sweet-snacks|chocolates|cocoa-and-its-products|biscuits|biscuits-and-cakes|cakes|confectioneries|candies|jams|fruit-jams|spreads|sweet-spreads|honeys|sugars|desserts|cookies|pastries|viennoiseries) /)) fromTags = 'Épicerie sucrée';
+      else if (T(/ (fruits|vegetables|fresh-fruits|fresh-vegetables|legumes|legumes-and-their-products|salads|mushrooms|fruits-and-vegetables-based-foods) /)) fromTags = 'Fruits et légumes';
+      else if (T(/ (cereals-and-potatoes|cereals-and-their-products|cereals|pastas|dry-pastas|rices|breads|flours|couscous|noodles|semolina|grains|starches|tortillas|breakfast-cereals|potatoes) /)) fromTags = 'Féculents et pâtes';
+    }
+    if (fromTags) return fromTags;
+    var n = ' ' + norm(nomTxt || '').replace(/[^a-z0-9]+/g, ' ') + ' ';
+    function N(words) { return new RegExp(' (?:' + words + ')s? ').test(n); }
+    if (N('surgele|congele|glace')) return 'Surgelés';
+    if (N('conserve|boite')) return 'Conserves';
+    if (N('eau|jus|soda|cola|limonade|biere|vin|cafe|the|sirop|boisson|infusion')) return 'Boissons';
+    if (N('lait|yaourt|yogourt|fromage|beurre|creme|oeuf|emmental|mozzarella|camembert|gruyere|skyr|comte|raclette')) return 'Produits laitiers';
+    if (N('viande|poulet|boeuf|porc|jambon|saucisse|saucisson|lardon|steak|poisson|saumon|thon|crevette|dinde|merguez|bacon|filet')) return 'Viandes et poissons';
+    if (N('sauce|ketchup|mayonnaise|moutarde|vinaigre|huile|epice|sel|poivre|herbe|bouillon|cube|curry|paprika')) return 'Condiments et épices';
+    if (N('chocolat|biscuit|gateau|bonbon|confiture|miel|sucre|nutella|cookie|madeleine|compote|barre|brioche')) return 'Épicerie sucrée';
+    if (N('pomme|banane|orange|citron|tomate|carotte|courgette|salade|oignon|ail|poireau|poivron|champignon|haricot|epinard|legume|fruit|avocat|concombre|aubergine|brocoli|chou|fraise|raisin|poire')) return 'Fruits et légumes';
+    if (N('pate|spaghetti|penne|tagliatelle|macaroni|coquillette|riz|semoule|couscous|ble|boulgour|quinoa|lentille|farine|pain|biscotte|cereale|flocon|avoine|puree|polenta|fusilli')) return 'Féculents et pâtes';
     return 'Autre';
   }
   async function rechercherProduit(ean) {
@@ -934,6 +996,7 @@ select, input[type="text"], input[type="number"], input[type="date"] { border-wi
     if (act === 'date') { openSheet(id); if (sampleFn) $('dateFile').click(); return; }
     var it = items.find(function (x) { return x.id === id; });
     if (!it) return;
+    if (act === 'niveau') { var k = NIVEAUX.findIndex(function (n) { return n.v === it.niveau; }); setNiveau(id, NIVEAUX[(k + 1) % NIVEAUX.length].v); return; }
     if (act === 'shop') { addCourseFromItem(it); return; }
     if (act === 'toss') { jeter(id); return; }
     var step = (UNITES[it.unite] || { step: 1 }).step;
@@ -1003,6 +1066,7 @@ select, input[type="text"], input[type="number"], input[type="date"] { border-wi
       categorie: $('f_cat').value,
       peremption: $('f_date').value || '',
       seuil: num($('f_seuil').value, 0),
+      niveau: niveauForm,
       ean: ean,
       maj: new Date().toISOString()
     };
@@ -1042,7 +1106,7 @@ select, input[type="text"], input[type="number"], input[type="date"] { border-wi
     if (!it) return;
     await saveItem(id, {
       nom: it.nom, quantite: round2(it.quantite + scanStep(it)), unite: it.unite, lieu: it.lieu,
-      categorie: it.categorie, peremption: it.peremption, seuil: it.seuil, ean: ean,
+      categorie: it.categorie, peremption: it.peremption, seuil: it.seuil, niveau: it.niveau, ean: ean,
       maj: new Date().toISOString()
     });
   }
