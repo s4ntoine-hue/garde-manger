@@ -340,6 +340,12 @@ select, input[type="text"], input[type="number"], input[type="date"] { border-wi
 .field .lbl { font-size: 13px; font-weight: 600; color: var(--muted); }
 input[type="date"] { min-width: 0; max-width: 100%; -webkit-appearance: none; appearance: none; text-align: left; }
 input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+
+/* Champ date : la boîte est portée par l'enveloppe, qui coupe tout débordement (iPhone) */
+.datewrap { position: relative; overflow: hidden; width: 100%; min-width: 0; min-height: 44px; border: 1.5px solid var(--line); border-radius: 8px; background: var(--field); }
+.datewrap:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.datewrap input[type="date"] { display: block; width: 100%; min-width: 0; max-width: 100%; min-height: 41px; margin: 0; border: 0; border-radius: 0; background: transparent; padding: 9px 12px; }
+.version { margin: 28px 0 8px; font-size: 12px; color: var(--muted); text-align: center; }
 </style>
 
 <div class="app">
@@ -423,6 +429,7 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
   </section>
 </div>
 
+<p class="version">Version du 3 décembre, 00h10</p>
 <div class="scrim" id="scrim" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
     <h2 id="sheetTitle">Ajouter un produit</h2>
@@ -452,7 +459,7 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
         </div>
         <div class="field">
           <label for="f_date">Date de péremption</label>
-          <input type="date" id="f_date">
+          <div class="datewrap"><input type="date" id="f_date"></div>
         </div>
         <div class="field">
           <label for="f_seuil">Stock minimum</label>
@@ -942,7 +949,7 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
     if (N('viande|poulet|boeuf|porc|jambon|saucisse|saucisson|lardon|steak|poisson|saumon|thon|crevette|dinde|merguez|bacon|filet')) return 'Viandes et poissons';
     if (N('sauce|ketchup|mayonnaise|moutarde|vinaigre|huile|epice|sel|poivre|herbe|bouillon|cube|curry|paprika')) return 'Condiments et épices';
     if (N('chocolat|biscuit|gateau|bonbon|confiture|miel|sucre|nutella|cookie|madeleine|compote|barre|brioche')) return 'Épicerie sucrée';
-    if (N('pomme|banane|orange|citron|tomate|carotte|courgette|salade|oignon|ail|poireau|poivron|champignon|haricot|epinard|legume|fruit|avocat|concombre|aubergine|brocoli|chou|fraise|raisin|poire')) return 'Fruits et légumes';
+    if (N('persil|basilic|ciboulette|coriandre|menthe|aneth|thym|romarin|pomme|banane|orange|citron|tomate|carotte|courgette|salade|oignon|ail|poireau|poivron|champignon|haricot|epinard|legume|fruit|avocat|concombre|aubergine|brocoli|chou|fraise|raisin|poire')) return 'Fruits et légumes';
     if (N('pate|spaghetti|penne|tagliatelle|macaroni|coquillette|riz|semoule|couscous|ble|boulgour|quinoa|lentille|farine|pain|biscotte|cereale|flocon|avoine|puree|polenta|fusilli')) return 'Féculents et pâtes';
     return 'Autre';
   }
@@ -1248,13 +1255,15 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
     return res.join('\n');
   }
 
-  var LIGNE_IGNOREE = /total|tva|carte|\bcb\b|esp[eè]ces|rendu|monnaie|remise|fid[eé]lit|point|ticket|merci|siret|\btel\b|www|bancaire|net [àa] payer|\bsac\b|consigne|euro|paiement|avantage|cagnotte|r[eé]duction|code|n°|caisse|\bnb\b|articles?\b/i;
+  var LIGNE_IGNOREE = /total|tva|carte|\bcb\b|esp[eè]ces|rendu|monnaie|remise|fid[eé]lit|point|ticket|merci|siret|\btel\b|www|bancaire|net [àa] payer|\bsac\b|consigne|euro|paiement|avantage|cagnotte|r[eé]duction|code|n°|caisse|\bnb\b|articles?\b|payer|[eé]ligible|promotion|taux|mont\.|nombre|[eé]conomis|siret|lidl/i;
   function analyserTicket(txt) {
     var out = [];
     String(txt || '').split(/\r?\n/).forEach(function (l) {
       var s = l.replace(/\s+/g, ' ').trim();
       var mq = s.match(/^(\d{1,2})\s*[xX*]\s*\d{1,3}[.,]\d{2}/);
       if (mq && out.length) { out[out.length - 1].quantite = Number(mq[1]); return; }
+      var mc = s.match(/^(.+?)\s+(\d{1,3}[.,]\d{2})\s+(\d{1,2})\s+(\d{1,3}[.,]\d{2})(?:\s*[A-Za-z]{1,2}){0,3}$/);
+      if (mc && !LIGNE_IGNOREE.test(mc[1])) { s = mc[3] + ' x ' + mc[1] + ' ' + mc[4]; }
       if (s.length < 5 || LIGNE_IGNOREE.test(s)) return;
       if (/^\d+[.,]\d+\s*(kg|g)\b/i.test(s) || /kg\s*[xX*]/.test(s)) return;
       var m = s.match(/(\d{1,3}[.,]\d{2})\s*(?:€|eur|[a-z]{1,2})?\s*-?$/i);
@@ -1266,8 +1275,11 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
       if ((nom.match(/[A-Za-zÀ-ÿ]/g) || []).length < 3) return;
       nom = nom.charAt(0).toUpperCase() + nom.slice(1).toLowerCase();
       var cat = catDepuisOff([], nom);
-      out.push({ nom: nom, quantite: qte, unite: cat === 'Boissons' ? 'bouteille' : 'pièce', categorie: cat,
-        lieu: cat === 'Surgelés' ? 'Congélateur' : (cat === 'Produits laitiers' || cat === 'Viandes et poissons') ? 'Frigo' : 'Placard' });
+      var nn = norm(nom);
+      var unite = /\bsachets?\b/.test(nn) ? 'sachet' : /\bbo[iî]tes?\b|\bconserve/.test(nn) ? 'boîte' : /\bpaquets?\b/.test(nn) ? 'paquet' : (cat === 'Boissons' || /\bbouteilles?\b/.test(nn)) ? 'bouteille' : 'pièce';
+      var frais = /\b(persil|basilic|ciboulette|coriandre|menthe|aneth|thym|romarin|salade|champignons?)\b/.test(nn);
+      out.push({ nom: nom, quantite: qte, unite: unite, categorie: cat,
+        lieu: cat === 'Surgelés' ? 'Congélateur' : (frais || cat === 'Produits laitiers' || cat === 'Viandes et poissons') ? 'Frigo' : 'Placard' });
     });
     return out;
   }
